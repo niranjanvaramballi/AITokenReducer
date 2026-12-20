@@ -1,0 +1,16 @@
+{
+  "name": "token-minimizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shrink code, logs, JSON and prompts before sending them to Claude or Copilot: web page, VS Code extension and TextMason extension sharing one engine.",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "npm run test:core && npm run test:vscode && npm run test:textmason",
+    "test:core": "node tests/run.js",
+    "test:vscode": "node tests/vscode.test.js",
+    "test:textmason": "node tests/textmason.test.mjs",
+    "test:ui": "node tests/ui.js"
+  },
+  "devDependencies": { "jsdom": "^24.0.0" },
+  "license": "MIT"
+}

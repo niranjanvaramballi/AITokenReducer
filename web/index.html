@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token minimizer</title>
+<meta name="claude:search" content="A token minimizer for prompts sent to Claude or GitHub Copilot. Paste code in any of 32 language families, logs, JSON or a wordy prompt and it strips comments, indentation, timestamps, repeated log lines, library stack frames and filler words, then shows estimated tokens before and after with a per-rule savings breakdown. Steel-grey control-room look with a large red readout. Also called a prompt compressor, context shrinker or LLM token optimizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--pn:light-dark(#ffffff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mu:light-dark(#56606a,#9aa4ad);--ln:light-dark(#b4bdc5,#323940);--ac:light-dark(#e8251a,#ff4a3d);--rd:#0b0d0f;--rdi:#f4f6f7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--ln);background:var(--pn);border-radius:8px;padding:0 14px;cursor:pointer;font-weight:500}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+code{overflow-wrap:anywhere}pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:28px 0 20px}
+.hd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.hd h1{font-size:clamp(34px,5vw,52px)}
+.hd p{margin:12px 0 0;max-width:60ch;color:var(--mu);font-size:17px}
+.read{background:var(--rd);color:var(--rdi);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.read .big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.read b#pct{font:700 clamp(48px,8vw,80px)/1 "Inter Tight",sans-serif;color:#ff4a3d}
+.read .big span{color:#b9c1c8}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid #2c3238;padding-top:10px}
+.kv div{font-size:13px;color:#9aa4ad}.kv b{display:block;font:600 22px/1.2 "Inter Tight",sans-serif;color:#f4f6f7}
+@media(max-width:760px){.hd{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div class="wrap hd">
+    <div>
+      <h1>Token minimizer</h1>
+      <p>Paste code, logs, JSON or a prompt. Get the same meaning in fewer tokens before it goes to Claude or Copilot.</p>
+    </div>
+    <div class="read" aria-live="polite">
+      <div class="big"><b id="pct">0%</b><span>fewer tokens</span></div>
+      <div class="kv">
+        <div>Before<b id="tin">0</b></div>
+        <div>After<b id="tout">0</b></div>
+        <div>Saved<b id="tsv">0</b></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar .lbl{font-size:14px;color:var(--mu);margin-right:4px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar select{min-height:44px;border:1px solid var(--ln);background:var(--pn);border-radius:8px;padding:0 10px;font-size:16px}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pane{background:var(--pn);border:1px solid var(--ln);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+.ph{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--ln)}
+.ph h2{font-size:18px;margin-right:auto}
+.ph small{color:var(--mu);font-size:13px;width:100%}
+.ph button{min-height:40px;padding:0 12px;font-size:14px}
+textarea{width:100%;flex:1;min-height:46vh;border:0;resize:vertical;padding:14px;background:transparent;color:var(--ink);font:14px/1.5 ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;tab-size:4}
+textarea:focus-visible{outline-offset:-3px}
+@media(max-width:860px){.panes{grid-template-columns:minmax(0,1fr)}textarea{min-height:36vh}}
+</style>
+<main class="wrap">
+  <div class="bar" role="group" aria-label="Presets">
+    <span class="lbl">Preset</span>
+    <button class="chip" data-p="code">Code</button>
+    <button class="chip" data-p="logs">Logs</button>
+    <button class="chip" data-p="prompt">Prompt</button>
+    <button class="chip" data-p="json">JSON</button>
+    <button class="chip" data-p="max">Max</button>
+    <span class="lbl" style="margin-left:8px">Language</span>
+    <select id="lang" aria-label="Language"><option value="auto">Auto-detect</option></select>
+    <span class="lbl" id="det"></span>
+  </div>
+
+  <div class="panes">
+    <section class="pane">
+      <div class="ph">
+        <h2>Input</h2>
+        <button id="bfile">Open file</button>
+        <button id="bclear">Clear</button>
+        <input type="file" id="file" hidden accept=".txt,.md,.js,.ts,.tsx,.jsx,.py,.json,.log,.cs,.java,.go,.rs,.c,.cpp,.h,.html,.xml,.yml,.yaml,.sh,.css,.sql,text/*">
+        <small id="smp"></small>
+      </div>
+      <textarea id="inp" spellcheck="false" aria-label="Input text"></textarea>
+    </section>
+    <section class="pane">
+      <div class="ph">
+        <h2>Minimized</h2>
+        <button id="bcopy">Copy</button>
+        <button id="buse">Use as input</button>
+        <small id="chars"></small>
+      </div>
+      <textarea id="out" spellcheck="false" readonly aria-label="Minimized output"></textarea>
+    </section>
+  </div>
+</main>
+
+<style>
+.sec{padding:28px 0 8px}
+.sec h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:6px}
+.sec>.wrap>p{color:var(--mu);margin:0 0 16px;max-width:70ch}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+fieldset{background:var(--pn);border:1px solid var(--ln);border-radius:14px;margin:0;padding:12px 14px 14px}
+legend{font:700 17px "Inter Tight",sans-serif;padding:0 4px}
+.o{display:flex;gap:10px;align-items:flex-start;min-height:40px;padding:6px 0;cursor:pointer;font-size:15px;line-height:1.35}
+.o input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ac)}
+.o em{display:block;font-style:normal;font-size:13px;color:var(--mu)}
+.r{display:grid;gap:4px;padding:6px 0;font-size:15px}
+.r select,.r input{min-height:44px;border:1px solid var(--ln);background:var(--bg);border-radius:8px;padding:0 10px;font-size:16px;width:100%}
+@media(max-width:1000px){.opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Rules</h2>
+    <p>Presets set these for you. Every change re-runs instantly. Text inside string literals is never changed, Haskell and F# layout is never re-indented, and Makefiles keep their tabs.</p>
+    <div class="opts">
+      <fieldset><legend>Code</legend>
+        <label class="o"><input type="checkbox" id="com">Strip comments<em>32 language families; strings, URLs and regexes are kept</em></label>
+        <label class="o"><input type="checkbox" id="keepDir">Keep tool directives<em>go:build, eslint, noqa, #region, shebangs</em></label>
+        <label class="o"><input type="checkbox" id="doc">Strip Python docstrings</label>
+        <label class="r">Indentation<select id="ind"><option value="keep">Keep</option><option value="one">1 space per level</option><option value="none">Remove where safe</option></select></label>
+        <label class="r">Blank lines<select id="blank"><option value="keep">Keep</option><option value="collapse">Collapse runs</option><option value="remove">Remove all</option></select></label>
+        <label class="o"><input type="checkbox" id="trail">Trailing whitespace</label>
+      </fieldset>
+      <fieldset><legend>Logs</legend>
+        <label class="o"><input type="checkbox" id="ansi">ANSI colour codes</label>
+        <label class="o"><input type="checkbox" id="ts">Timestamps</label>
+        <label class="o"><input type="checkbox" id="ids">Shorten UUIDs and hashes</label>
+        <label class="o"><input type="checkbox" id="frames">Hide library stack frames<em>node_modules, site-packages, java.*</em></label>
+        <label class="o"><input type="checkbox" id="dedupe">Collapse repeated lines</label>
+        <label class="o"><input type="checkbox" id="similar">…even when only numbers differ</label>
+      </fieldset>
+      <fieldset><legend>Text</legend>
+        <label class="o"><input type="checkbox" id="uni">Plain ASCII punctuation<em>Smart quotes, dashes and ellipses cost extra tokens</em></label>
+        <label class="o"><input type="checkbox" id="filler">Cut filler and pleasantries<em>Plain text only; skips `code`</em></label>
+        <label class="o"><input type="checkbox" id="spaces">Collapse double spaces</label>
+        <label class="r">Truncate lines longer than<input type="number" id="longn" min="0" step="50" inputmode="numeric" placeholder="0 = off"></label>
+      </fieldset>
+      <fieldset><legend>Data</legend>
+        <label class="o"><input type="checkbox" id="json">Minify JSON</label>
+        <label class="o"><input type="checkbox" id="nulls">Drop null and empty fields</label>
+        <label class="o"><input type="checkbox" id="b64">Replace base64 blobs<em>Images and keys become a size note</em></label>
+      </fieldset>
+    </div>
+  </div>
+</section>
+
+<style>
+.brk{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:8px 16px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln);font-size:15px}
+.row:last-child{border:0}
+.row i{display:block;height:12px;border-radius:3px;background:var(--ac)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.none{color:var(--mu);padding:12px 0}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Where the savings came from</h2>
+    <p>Estimated tokens removed by each rule, in the order they ran.</p>
+    <div class="brk" id="brk"><div class="none">Paste something to see a breakdown.</div></div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.card h3{font-size:20px;margin-bottom:8px}
+.card pre{background:var(--bg);border-radius:8px;padding:12px;font:13.5px/1.5 ui-monospace,Consolas,Menlo,monospace;margin:10px 0 0;white-space:pre-wrap}
+.card ul{margin:0;padding-left:20px}.card li{margin:6px 0}
+.card .hdr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card .hdr h3{margin:0 auto 0 0}
+.foot{color:var(--mu);font-size:13px;padding:24px 0 40px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Cut output tokens too</h2>
+    <p>Replies usually cost more than prompts. Drop these rules into your repo so every answer stays short.</p>
+    <div class="two">
+      <div class="card">
+        <div class="hdr"><h3>Instructions file</h3><button id="bcopy2">Copy</button></div>
+        <p style="margin:6px 0 0;color:var(--mu);font-size:14px">Paste into <code>CLAUDE.md</code> for Claude Code, or <code>.github/copilot-instructions.md</code> for Copilot.</p>
+<pre id="rules">## Response style
+- Answer directly. No preamble, no restating the question, no closing summary.
+- For code changes, show only the changed hunks with the file path, never whole files.
+- Don't explain code I didn't ask about. Skip apologies and compliments.
+- Prefer one short clarifying question over a long answer built on a guess.
+- Lists over paragraphs. Keep explanations under 5 lines unless I ask for more.
+- When running tools, don't narrate each step; report the result.</pre>
+      </div>
+      <div class="card">
+        <h3>Habits that save more than minifying</h3>
+        <ul>
+          <li>One task per conversation. In Claude Code, <code>/clear</code> between tasks and <code>/compact</code> when a session runs long.</li>
+          <li>In Copilot Chat, scope context with <code>#file</code> or <code>#selection</code> instead of the whole workspace.</li>
+          <li>Paste the failing function and the error, not the whole file and the whole log.</li>
+          <li>Ask for a diff or patch, not a rewritten file.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="foot">Token counts are estimates modelled on GPT- and Claude-style tokenizers, not exact counts. Everything runs in your browser; nothing is sent anywhere.</p>
+  </div>
+</section>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

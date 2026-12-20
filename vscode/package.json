@@ -1,0 +1,78 @@
+{
+  "name": "token-minimizer",
+  "displayName": "Token Minimizer for Claude and Copilot",
+  "description": "Strip comments, whitespace, log noise and filler before code goes to Claude or GitHub Copilot. 32 language families; strings are never changed.",
+  "version": "1.0.0",
+  "publisher": "niranjanvaramballi",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["AI", "Chat", "Other"],
+  "keywords": ["tokens", "claude", "copilot", "prompt", "minify", "llm", "context"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "tokenMinimizer.copy", "title": "Copy Minimized for AI", "category": "Token Minimizer" },
+      { "command": "tokenMinimizer.copyMarkdown", "title": "Copy Minimized as Markdown", "category": "Token Minimizer" },
+      { "command": "tokenMinimizer.openBeside", "title": "Open Minimized Version Beside", "category": "Token Minimizer" },
+      { "command": "tokenMinimizer.replace", "title": "Minimize in Place", "category": "Token Minimizer" },
+      { "command": "tokenMinimizer.choosePreset", "title": "Choose Preset…", "category": "Token Minimizer" },
+      { "command": "tokenMinimizer.showStats", "title": "Show Token Savings", "category": "Token Minimizer" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "tokenMinimizer.copy", "group": "9_cutcopypaste@9" },
+        { "submenu": "tokenMinimizer.menu", "group": "9_cutcopypaste@10" }
+      ],
+      "tokenMinimizer.menu": [
+        { "command": "tokenMinimizer.copyMarkdown", "group": "1_copy@1" },
+        { "command": "tokenMinimizer.openBeside", "group": "2_view@1" },
+        { "command": "tokenMinimizer.replace", "group": "3_edit@1" },
+        { "command": "tokenMinimizer.choosePreset", "group": "4_settings@1" }
+      ],
+      "explorer/context": [
+        { "command": "tokenMinimizer.copy", "when": "!explorerResourceIsFolder", "group": "6_copypath@9" }
+      ]
+    },
+    "submenus": [{ "id": "tokenMinimizer.menu", "label": "Token Minimizer" }],
+    "keybindings": [
+      { "command": "tokenMinimizer.copy", "key": "ctrl+alt+m", "mac": "cmd+alt+m", "when": "editorTextFocus" }
+    ],
+    "configuration": {
+      "title": "Token Minimizer",
+      "properties": {
+        "tokenMinimizer.preset": {
+          "type": "string", "default": "code", "enum": ["code", "logs", "prompt", "json", "max"],
+          "enumDescriptions": [
+            "Comments, indentation and blank lines. Safe for code.",
+            "Timestamps, IDs, repeated lines and library stack frames.",
+            "Filler words and pleasantries in plain-text prompts.",
+            "Minify JSON and drop null or empty fields.",
+            "Everything in Code plus Python docstrings and double spaces."
+          ],
+          "description": "Which set of rules to apply."
+        },
+        "tokenMinimizer.autoPreset": { "type": "boolean", "default": true, "description": "Use the Logs preset for .log and output files and the Prompt preset for plain text, whatever the preset above says." },
+        "tokenMinimizer.keepDirectives": { "type": "boolean", "default": true, "description": "Keep tool comments such as //go:build, eslint-disable, # noqa, #region and shebangs." },
+        "tokenMinimizer.includeFileName": { "type": "boolean", "default": true, "description": "Put the file name (and line range for a selection) above copied Markdown." },
+        "tokenMinimizer.statusBar": { "type": "boolean", "default": true, "description": "Show estimated tokens before and after in the status bar." },
+        "tokenMinimizer.maxLiveSizeKB": { "type": "number", "default": 512, "minimum": 16, "description": "Larger documents are not measured live in the status bar (click it to measure)." }
+      }
+    },
+    "chatParticipants": [
+      {
+        "id": "tokenMinimizer.minify",
+        "name": "minify",
+        "fullName": "Token Minimizer",
+        "description": "Shrinks your selection or #file references, then asks the model your question",
+        "isSticky": false,
+        "commands": [
+          { "name": "show", "description": "Show the minimized context and the savings without asking the model" }
+        ]
+      }
+    ]
+  },
+  "repository": { "type": "git", "url": "https://github.com/niranjanvaramballi/AITokenReducer" },
+  "scripts": { "test": "node ../tests/vscode.test.js" }
+}
