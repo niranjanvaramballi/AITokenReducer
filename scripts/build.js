@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..'), DIST = path.join(ROOT, 'dist');
 const core = path.join(ROOT, 'core', 'core.js');
 fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
-for (const dir of ['vscode', 'textmason', 'web']) fs.copyFileSync(core, path.join(ROOT, dir, 'core.js'));
+for (const dir of ['vscode', 'textmason', 'web', 'receipt']) fs.copyFileSync(core, path.join(ROOT, dir, 'core.js'));
 for (const f of ['LICENSE']) for (const dir of ['vscode', 'textmason']) fs.copyFileSync(path.join(ROOT, f), path.join(ROOT, dir, f));
 
 const vs = require(path.join(ROOT, 'vscode', 'package.json'));

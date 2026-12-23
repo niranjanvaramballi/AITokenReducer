@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token receipt</title>
+<meta name="claude:search" content="A free tool that prints a shop-style receipt for wasted AI tokens. A person pastes code, logs, JSON or a prompt, or drops a folder, and sees each kind of waste itemised with tokens and money, then copies the smaller version or shares the receipt as an image. Bright yellow counter with a white paper receipt. Also called a token minimizer, prompt compressor or context shrinker.">
+<meta property="og:title" content="Token receipt: what is your AI context really costing you?">
+<meta property="og:description" content="Paste code or logs and get an itemised receipt of wasted tokens. Free, no signup, runs in your browser.">
+<meta name="description" content="Paste code or logs and get an itemised receipt of wasted AI tokens. Free, no signup, runs in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://niranjanvaramballi.github.io/AITokenReducer/receipt/">
+<meta property="og:image" content="https://niranjanvaramballi.github.io/AITokenReducer/receipt/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Sometype+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd426,#17150c);--pn:light-dark(#fffdf3,#242115);--ink:light-dark(#16130a,#f7f1da);--mu:light-dark(#5c5227,#b9b08c);--ln:light-dark(#16130a,#5b5434);--ac:light-dark(#c8161d,#ff6a5e);--btn:light-dark(#16130a,#ffd426);--bti:light-dark(#fff,#16130a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:700;text-wrap:balance}h2{font-size:clamp(26px,3.6vw,36px)}
+.w{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+button,.b,select,input{font:inherit;color:inherit}
+button,.b{min-height:44px;border:2px solid var(--ln);background:var(--pn);border-radius:6px;padding:0 14px;cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.b:hover{background:var(--btn);color:var(--bti)}
+.main{background:var(--btn);color:var(--bti)}.main:hover{background:var(--ac);border-color:var(--ac);color:light-dark(#fff,#16130a)}
+button:disabled{opacity:.45;pointer-events:none}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+a{color:inherit}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr);gap:clamp(18px,3vw,44px);padding-block:clamp(20px,3vw,40px) 48px;align-items:start}
+.top h1{font-size:clamp(34px,5vw,52px)}
+.lead{margin:10px 0 18px;font-size:17px;max-width:56ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.in{background:var(--pn);border:2px solid var(--ln);border-radius:8px;overflow:hidden;margin-top:10px}
+.in.over{outline:4px dashed var(--ac);outline-offset:-8px}
+textarea,.out{display:block;width:100%;height:min(48vh,420px);border:0;padding:14px;background:transparent;color:var(--ink);font:400 16px/1.5 "Sometype Mono",ui-monospace,Consolas,monospace;resize:vertical;tab-size:2}
+@media(min-width:700px){textarea,.out{font-size:14px}}
+textarea:focus-visible{outline-offset:-4px}
+.hint{font-size:14px;color:var(--mu);margin:8px 0 0}
+.seg{display:inline-flex;border:2px solid var(--ln);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:0 13px}.seg button[aria-pressed=true]{background:var(--btn);color:var(--bti)}
+.files{list-style:none;margin:0;padding:6px 14px;height:min(48vh,420px);overflow:auto}
+.files li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;border-bottom:1px solid light-dark(#0002,#fff2);font-size:15px}
+.files span{overflow-wrap:anywhere}.files b{font-variant-numeric:tabular-nums}.files button{border:0;background:none;padding:0}
+@media(max-width:680px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="w top">
+  <section>
+    <h1>Get a receipt for your wasted tokens</h1>
+    <p class="lead">Paste code, logs, JSON or a prompt before you send it to an AI. It never leaves your browser.</p>
+    <div class="row">
+      <button id="bfiles">Add files</button><button id="bfolder">Add a folder</button><button id="bclear">Clear</button><button id="bundo" hidden>Undo</button>
+      <input type="file" id="fpick" multiple hidden><input type="file" id="dpick" webkitdirectory multiple hidden>
+    </div>
+    <div class="in" id="drop">
+      <textarea id="inp" spellcheck="false" aria-label="Text to shrink"></textarea>
+      <ul class="files" id="files" hidden></ul>
+    </div>
+    <p class="hint" id="note" aria-live="polite"></p>
+    <div class="row" style="margin-top:14px">
+      <div class="seg" role="group" aria-label="How much to cut" id="lvl">
+        <button data-l="safe" aria-pressed="false">Gentle</button><button data-l="balanced" aria-pressed="true">Balanced</button><button data-l="max" aria-pressed="false">Maximum</button>
+      </div>
+      <button class="main" id="bcopy">Copy the smaller version</button>
+    </div>
+    <p class="hint" id="lnote"></p>
+  </section>
+
+<style>
+.paper{--p:#fffefa;background:var(--p);color:#16130a;font:400 15px/1.45 "Sometype Mono",ui-monospace,Consolas,monospace;padding:26px 20px 30px;filter:drop-shadow(0 10px 0 light-dark(#d9a900,#000));
+ -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%,linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%,linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat}
+.shade{filter:drop-shadow(0 8px 0 light-dark(#cf9f00,#000))}
+.paper h2{font:700 25px/1.1 "Sometype Mono",monospace;text-align:center}
+.paper p{margin:4px 0;text-align:center;font-size:13px;color:#5a554a}
+.paper hr{border:0;border-top:2px dashed #16130a;margin:14px 0}
+.li{display:flex;gap:10px;justify-content:space-between;width:100%;min-height:36px;padding:3px 4px;border:0;border-radius:3px;background:none;color:inherit;font:inherit;text-align:left}
+button.li:hover{background:#ffe88a;color:#16130a}.li[aria-pressed=false]{text-decoration:line-through;color:#77705f}
+.li b{white-space:nowrap;font-weight:600}
+.tot{display:flex;justify-content:space-between;gap:10px;font-weight:600;padding:2px 4px}
+.big{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:#c8161d;font-weight:700;padding:6px 4px 0}
+.big b{font-size:clamp(46px,6.4vw,68px);line-height:1}.big span{font-size:17px}
+.ok{font-size:14px!important;color:#16130a!important;font-weight:600}
+.bars{height:46px;margin:16px auto 0;width:78%;background:repeating-linear-gradient(90deg,#16130a 0 2px,#0000 2px 5px,#16130a 5px 9px,#0000 9px 11px,#16130a 11px 12px,#0000 12px 16px)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.acts>*{flex:1 1 140px}
+</style>
+  <aside>
+    <div class="shade"><div class="paper">
+      <h2>TOKEN RECEIPT</h2><p id="rkind"></p>
+      <hr><div id="items"></div>
+      <hr><div class="tot"><span>You pasted</span><span id="tb">0</span></div><div class="tot"><span>You needed</span><span id="ta">0</span></div>
+      <div class="big"><span>Wasted</span><b id="pct">0%</b></div>
+      <hr><div class="tot"><span>Wasted a month</span><span id="cash">$0</span></div><p id="cashn"></p>
+      <p class="ok" id="chk"></p>
+      <div class="bars" aria-hidden="true"></div><p id="cnt"></p>
+    </div></div>
+    <div class="acts"><button id="bimg" class="main">Save receipt image</button><button id="bimgc">Copy image</button></div>
+    <p class="hint">Tap a line on the receipt to put that part back. The image shows totals only, never your text.</p>
+  </aside>
+</main>
+
+<style>
+.band{background:var(--pn);border-top:2px solid var(--ln);padding-block:clamp(28px,4vw,52px)}
+.hd{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:16px}
+.view{border:2px solid var(--ln);border-radius:8px;overflow:auto;max-height:460px;font:400 14px/1.5 "Sometype Mono",ui-monospace,Consolas,monospace;padding:10px 0;white-space:pre}
+.view div{padding:0 14px;min-width:max-content}.view .del{background:light-dark(#ffdcd8,#51201c)}.view .add{background:light-dark(#fff0b0,#4b4114)}
+.view .del::before{content:"− "}.view .add::before{content:"+ "}.view .same::before{content:"  "}
+.calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr);gap:16px;align-items:end}
+.calc label{display:grid;gap:4px;font-weight:700}.calc input{min-height:48px;font-size:18px;border:2px solid var(--ln);border-radius:6px;background:var(--bg);padding:0 12px;width:100%}
+.calc output{font-size:clamp(30px,4.4vw,48px);line-height:1;font-weight:700}
+.calc small{display:block;font-size:14px;font-weight:500;color:var(--mu);line-height:1.4;margin-top:6px}
+@media(max-width:760px){.calc{grid-template-columns:repeat(2,minmax(0,1fr))}.calc>div{grid-column:1/-1}}
+</style>
+<section class="band"><div class="w">
+  <div class="hd"><h2>Check exactly what was cut</h2><div class="seg" role="group" aria-label="View" id="tabs"><button data-v="diff" aria-pressed="true">Changes</button><button data-v="out" aria-pressed="false">Smaller version</button></div></div>
+  <div class="view" id="view" tabindex="0" aria-label="Changes"></div>
+</div></section>
+<section class="band"><div class="w">
+  <h2 style="margin-bottom:16px">What it costs you</h2>
+  <div class="calc">
+    <label for="price">Input price, $ per 1M tokens<input id="price" type="number" min="0" step="0.25" value="5" inputmode="decimal"></label>
+    <label for="per">Sends like this per day<input id="per" type="number" min="0" step="1" value="50" inputmode="numeric"></label>
+    <label for="ppl">People on your team<input id="ppl" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+    <div><output id="cash2">$0</output><small>saved a month, over 22 working days. Use your own model's price. Chats re-send earlier messages, often at a cheaper cached rate.</small></div>
+  </div>
+</div></section>
+
+<style>
+.share{background:#c8161d;color:#fff;border-top:2px solid var(--ln)}
+.share .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.share textarea{background:#fff;color:#16130a;border-radius:6px;height:150px;margin:14px 0 10px;font-family:inherit;font-size:16px}
+.share .b,.share button{background:#fff;color:#16130a;border-color:#fff}.share .b:hover,.share button:hover{background:#ffd426;border-color:#ffd426;color:#16130a}
+.share :focus-visible{outline-color:#ffd426}
+.share p{margin:10px 0 14px;max-width:56ch}
+footer{padding-block:22px 40px!important;font-size:14px}
+@media(max-width:760px){.share .g{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band share"><div class="w g">
+  <div><h2>Post your receipt</h2>
+    <textarea id="post" aria-label="Post text"></textarea>
+    <div class="row"><button id="bpost">Copy text</button><a class="b" id="sx" target="_blank" rel="noopener">X</a><a class="b" id="sr" target="_blank" rel="noopener">Reddit</a><a class="b" id="sl" target="_blank" rel="noopener">LinkedIn</a><a class="b" id="sb" target="_blank" rel="noopener">Bluesky</a></div>
+  </div>
+  <div><h2>Do it with one key in VS Code</h2>
+    <p>The free extension uses the same engine. Select code, press Ctrl+Alt+M (Cmd+Alt+M on Mac), and paste the smaller version into Claude or Copilot.</p>
+    <div class="row"><a class="b" href="https://github.com/niranjanvaramballi/AITokenReducer/tree/HEAD/releases/1.0.0" target="_blank" rel="noopener">Get the extension</a><a class="b" href="https://github.com/niranjanvaramballi/AITokenReducer" target="_blank" rel="noopener">See the source</a></div>
+  </div>
+</div></section>
+<footer class="w">Your text stays in this tab and is never stored or uploaded. Counts use OpenAI's o200k tokenizer once it loads; Claude and other models count a little differently. Hiding secrets catches common formats, not every one, so check before you send.</footer>
+
+<script src="core.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
